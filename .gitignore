@@ -1,0 +1,29 @@
+# Data files (large + sensitive)
+data/raw/
+data/processed/
+
+# MLflow artifacts + runs
+mlruns/
+reports/
+
+# Model artifacts
+data/processed/artifacts/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Virtual environment
+venv/
+.env/
+env/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
