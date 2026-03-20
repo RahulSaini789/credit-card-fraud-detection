@@ -108,6 +108,9 @@ def predict(transaction: TransactionInput): # type: ignore
         "decision": decision,
     }
 
+from fastapi.staticfiles import StaticFiles
+
+app.mount("/ui", StaticFiles(directory="frontend", html=True), name="frontend")
 
 if __name__ == "__main__":
     import uvicorn

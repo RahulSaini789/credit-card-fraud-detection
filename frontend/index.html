@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FraudShield — Detection Dashboard</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'JetBrains Mono', 'Fira Code', monospace; background: #010409; color: #E6EDF3; min-height: 100vh; font-size: 16px; }
+.shell { max-width: 100%; margin: 0 auto; padding: 1.5rem 1rem; }
+
+.topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 1px solid #21262D; padding-bottom: 1rem; }
+.logo { font-size: 16px; font-weight: 600; letter-spacing: 0.05em; }
+.logo span { color: #E24B4A; }
+
+.health-pill { display: flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 20px; font-size: 12px; font-weight: 500; border: 1px solid; cursor: pointer; transition: opacity 0.2s; }
+.health-pill.online  { background: #23863622; color: #3FB950; border-color: #238636; }
+.health-pill.offline { background: #DA363322; color: #F85149; border-color: #DA3633; }
+.health-pill.checking{ background: #BB800922; color: #E3B341; border-color: #BB8009; }
+.dot { width: 7px; height: 7px; border-radius: 50%; }
+.dot.online  { background: #3FB950; animation: pulse 2s infinite; }
+.dot.offline { background: #F85149; }
+.dot.checking{ background: #E3B341; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+.stat-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 1rem; }
+.stat { background: #161B22; border: 1px solid #30363D; border-radius: 10px; padding: 1rem; }
+.stat-lbl { font-size: 10px; color: #8B949E; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 6px; }
+.stat-val { font-size: 32px; font-weight: 600; }
+
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; align-items: stretch; }
+.card { background: #0D1117; border: 1px solid #30363D; border-radius: 12px; padding: 1.25rem; }
+.card-title { font-size: 13px; font-weight: 600; color: #8B949E; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 1rem; border-bottom: 1px solid #21262D; padding-bottom: 8px; }
+.field { margin-bottom: 1rem; }
+.field label { display: block; font-size: 11px; color: #8B949E; margin-bottom: 5px; letter-spacing: 0.05em; }
+.slider-row { display: flex; align-items: center; gap: 10px; }
+.slider-row input[type=range] { flex: 1; accent-color: #58A6FF; }
+.slider-val { font-size: 13px; font-weight: 600; min-width: 65px; text-align: right; color: #E6EDF3; }
+
+select { width: 100%; height: 36px; padding: 0 10px; font-size: 12px; font-family: inherit; background: #161B22; border: 1px solid #30363D; border-radius: 8px; color: #E6EDF3; outline: none; }
+
+.submit-btn { width: 100%; height: 42px; background: #238636; color: #fff; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer; letter-spacing: 0.05em; transition: background 0.2s, transform 0.1s; margin-top: 0.5rem; }
+.submit-btn:hover { background: #2EA043; }
+.submit-btn:active { transform: scale(0.98); }
+.submit-btn:disabled { background: #21262D; color: #8B949E; cursor: not-allowed; }
+
+.score-display { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; min-height: 320px; }
+.score-num { font-size: 52px; font-weight: 700; margin: 0.5rem 0 0; }
+.score-sublabel { font-size: 11px; color: #8B949E; letter-spacing: 0.07em; text-transform: uppercase; margin-top: 4px; }
+
+.decision-badge { margin-top: 1rem; padding: 7px 24px; border-radius: 20px; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; border: 1px solid; }
+.badge-approve { background: #23863622; color: #3FB950; border-color: #238636; }
+.badge-step_up  { background: #BB800922; color: #E3B341; border-color: #BB8009; }
+.badge-decline  { background: #DA363322; color: #F85149; border-color: #DA3633; }
+.badge-idle     { background: #21262D; color: #8B949E; border-color: #30363D; }
+
+.history-card { background: #0D1117; border: 1px solid #30363D; border-radius: 12px; padding: 1.25rem; }
+.hist-row { display: grid; grid-template-columns: 2fr 1.5fr 1fr 1.3fr 1fr; gap: 8px; align-items: center; padding: 9px 0; border-bottom: 1px solid #21262D; font-size: 14px; }.hist-row:last-child { border-bottom: none; }
+.hist-header { font-size: 10px; color: #8B949E; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.empty-state { text-align: center; padding: 2.5rem; color: #8B949E; font-size: 12px; }
+.api-note { text-align: center; margin-top: 1rem; font-size: 11px; color: #8B949E; }
+.api-note span { color: #58A6FF; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="topbar">
+    <div class="logo">FRAUD<span>SHIELD</span> &mdash; detection dashboard</div>
+    <div class="health-pill checking" id="healthPill" onclick="checkHealth()">
+      <div class="dot checking" id="healthDot"></div>
+      <span id="healthText">checking...</span>
+    </div>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat"><div class="stat-lbl">total scanned</div><div class="stat-val" id="statTotal">0</div></div>
+    <div class="stat"><div class="stat-lbl">flagged</div><div class="stat-val" style="color:#F85149" id="statFlagged">0</div></div>
+    <div class="stat"><div class="stat-lbl">approved</div><div class="stat-val" style="color:#3FB950" id="statApproved">0</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-title">transaction input</div>
+      <div class="field">
+        <label>amount (₹)</label>
+        <div class="slider-row">
+          <input type="range" min="1" max="5000" value="149" step="1" id="amtSlider" oninput="syncAmt(this.value)">
+          <span class="slider-val" id="amtVal">₹149</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>risk profile (V-features)</label>
+        <select id="riskProfile">
+          <option value="normal">normal transaction</option>
+          <option value="suspicious">suspicious pattern</option>
+          <option value="high">high risk pattern</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>hour of transaction</label>
+        <div class="slider-row">
+          <input type="range" min="0" max="23" value="14" step="1" id="hourSlider" oninput="syncHour(this.value)">
+          <span class="slider-val" id="hourVal">14:00</span>
+        </div>
+      </div>
+      <button class="submit-btn" id="submitBtn" onclick="runPrediction()">analyze transaction</button>
+      <p class="api-note">API: <span>http://127.0.0.1:8000</span></p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">fraud score</div>
+      <div class="score-display">
+        <svg width="160" height="90" viewBox="0 0 160 90" style="overflow:visible">
+          <path d="M 20 80 A 60 60 0 0 1 140 80" fill="none" stroke="#21262D" stroke-width="10" stroke-linecap="round"/>
+          <path id="arcFill" d="M 20 80 A 60 60 0 0 1 140 80" fill="none" stroke="#30363D" stroke-width="10" stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="188.5" style="transition:stroke-dashoffset 0.8s ease,stroke 0.5s ease"/>
+        </svg>
+        <div class="score-num" id="scoreNum">—</div>
+        <div class="score-sublabel" id="scoreLabel">awaiting transaction</div>
+        <div class="decision-badge badge-idle" id="decisionBadge">idle</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="history-card">
+    <div class="card-title" style="margin-bottom:0.75rem">transaction history</div>
+    <div class="hist-row hist-header">
+      <span>txn id</span><span>amount</span><span>score</span><span>decision</span><span>time</span>
+    </div>
+    <div id="historyBody">
+      <div class="empty-state">no transactions yet — run a scan above</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '';
+let history = [], stats = {total:0, flagged:0, approved:0};
+
+const PROFILES = {
+  normal:     Array.from({length:28},()=>(Math.random()-0.5)*0.8),
+  suspicious: Array.from({length:28},(_,i)=>i<5?(Math.random()*3-1.5):(Math.random()-0.5)*0.8),
+  high:       [-2.8,1.2,-3.1,2.9,-1.8,0.4,-2.1,0.9,0.3,-2.4,2.1,-1.9,-0.8,-2.7,0.6,-1.4,0.2,0.08,0.4,0.25,-0.01,0.27,-0.11,0.06,0.12,-0.18,0.13,-0.02]
+};
+
+function syncAmt(v){ document.getElementById('amtVal').textContent='₹'+v; }
+function syncHour(v){ document.getElementById('hourVal').textContent=String(v).padStart(2,'0')+':00'; }
+
+async function checkHealth(){
+  const pill=document.getElementById('healthPill'), dot=document.getElementById('healthDot'), txt=document.getElementById('healthText');
+  try{
+    const r=await fetch('/health',{signal:AbortSignal.timeout(3000)});
+    const d=await r.json();
+    pill.className='health-pill online'; dot.className='dot online'; txt.textContent='api online';
+  }catch(e){
+    pill.className='health-pill offline'; dot.className='dot offline'; txt.textContent='api offline';
+  }
+}
+
+async function runPrediction(){
+  const btn=document.getElementById('submitBtn');
+  btn.disabled=true; btn.textContent='analyzing...';
+  const amount=parseFloat(document.getElementById('amtSlider').value);
+  const profile=document.getElementById('riskProfile').value;
+  const vf=PROFILES[profile];
+  const body={};
+  vf.forEach((v,i)=>body['V'+(i+1)]=parseFloat(v.toFixed(4)));
+  body.Amount=amount;
+  try{
+    const r=await fetch('/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(5000)});
+    const d=await r.json();
+    updateScore(d.fraud_score, d.decision);
+    addHistory(amount, d.fraud_score, d.decision);
+  }catch(e){
+    const s=profile==='high'?0.82+Math.random()*0.1:profile==='suspicious'?0.35+Math.random()*0.2:0.02+Math.random()*0.08;
+    const dec=s>=0.7?'DECLINE':s>=0.3?'STEP_UP':'APPROVE';
+    updateScore(parseFloat(s.toFixed(4)),dec);
+    addHistory(amount,parseFloat(s.toFixed(4)),dec);
+    document.getElementById('healthPill').className='health-pill offline';
+    document.getElementById('healthDot').className='dot offline';
+    document.getElementById('healthText').textContent='api offline (demo)';
+  }
+  btn.disabled=false; btn.textContent='analyze transaction';
+}
+
+function updateScore(score,decision){
+  const arc=document.getElementById('arcFill');
+  arc.style.strokeDashoffset=188.5-(score*188.5);
+  arc.style.stroke=score>=0.7?'#F85149':score>=0.3?'#E3B341':'#3FB950';
+  document.getElementById('scoreNum').textContent=(score*100).toFixed(1)+'%';
+  document.getElementById('scoreLabel').textContent=score>=0.7?'high fraud risk':score>=0.3?'moderate risk':'low risk';
+  const b=document.getElementById('decisionBadge');
+  b.textContent=decision; b.className='decision-badge badge-'+decision.toLowerCase();
+}
+
+function addHistory(amount,score,decision){
+  stats.total++;
+  if(decision==='DECLINE')stats.flagged++;
+  if(decision==='APPROVE')stats.approved++;
+  document.getElementById('statTotal').textContent=stats.total;
+  document.getElementById('statFlagged').textContent=stats.flagged;
+  document.getElementById('statApproved').textContent=stats.approved;
+  const now=new Date();
+  const time=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')+':'+String(now.getSeconds()).padStart(2,'0');
+  const id='TXN'+Math.random().toString(36).substr(2,6).toUpperCase();
+  history.unshift({id,amount,score,decision,time});
+  if(history.length>10)history.pop();
+  const scoreColor=s=>s>=0.7?'#F85149':s>=0.3?'#E3B341':'#3FB950';
+  document.getElementById('historyBody').innerHTML=history.map(h=>`
+    <div class="hist-row">
+      <span style="color:#8B949E">${h.id}</span>
+      <span>₹${h.amount}</span>
+      <span style="font-weight:600;color:${scoreColor(h.score)}">${(h.score*100).toFixed(1)}%</span>
+      <span><span class="decision-badge badge-${h.decision.toLowerCase()}" style="font-size:10px;padding:3px 10px">${h.decision}</span></span>
+      <span style="color:#8B949E;font-size:11px">${h.time}</span>
+    </div>`).join('');
+}
+
+checkHealth();
+setInterval(checkHealth,30000);
+</script>
+</body>
+</html>
